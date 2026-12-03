@@ -8,6 +8,8 @@
 ![Angular](https://img.shields.io/badge/Angular-DD0031?style=for-the-badge&logo=angular&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 
+<img src="src/assets/homeGuidaz.png" alt="Guidaz" width="1200">
+
 > **A Plataforma Guidaz** é um aplicativo mobile focado na centralização da gestão de instrutores autônomos de direção e na jornada de aprendizagem de alunos. Desenvolvido com arquitetura moderna em **Angular** e **Ionic** (Standalone Components) e foco em usabilidade *mobile-first*, opera integrado à API REST em **Spring Boot**[cite: 1].
 
 ---
