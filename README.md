@@ -6,47 +6,87 @@
 ![GitHub pull requests](https://img.shields.io/github/issues-pr/StephanieCaroll/Guidaz?style=for-the-badge)
 ![Ionic](https://img.shields.io/badge/Ionic-3880FF?style=for-the-badge&logo=ionic&logoColor=white)
 ![Angular](https://img.shields.io/badge/Angular-DD0031?style=for-the-badge&logo=angular&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 
-> **A Plataforma Guidaz** é um aplicativo mobile focado na centralização da gestão de instrutores autônomos de direção. O projeto foi desenvolvido com uma arquitetura moderna baseada em **Angular** e **Ionic**, com foco em usabilidade mobile-first, funcionando integrado ao back-end em **Spring Boot**.
+> **A Plataforma Guidaz** é um aplicativo mobile focado na centralização da gestão de instrutores autônomos de direção e na jornada de aprendizagem de alunos. Desenvolvido com arquitetura moderna em **Angular** e **Ionic** (Standalone Components) e foco em usabilidade *mobile-first*, opera integrado à API REST em **Spring Boot**[cite: 1].
 
 ---
 
 ## 📂 Repositórios do Projeto
 
-O sistema da Guidaz é dividido em duas partes que funcionam em conjunto:
+O ecossistema da Guidaz é dividido em dois repositórios integrados:
 
-* 📱 **Front-end (Mobile App):** [Repositório Front-end (Guidaz-stephanie)](https://github.com/StephanieCaroll/Guidaz)
-* ⚙️ **Back-end (API REST Spring Boot):** [Repositório Back-end (guidaz-backend)](https://github.com/StephanieCaroll/guidaz-backend)
+- 📱 **Front-end (Mobile App):** [StephanieCaroll/Guidaz](https://github.com/StephanieCaroll/Guidaz)
+- ⚙️ **Back-end (API REST Spring Boot):** [StephanieCaroll/guidaz-backend](https://github.com/StephanieCaroll/guidaz-backend)
 
 ---
 
 ## ✨ Sobre o Projeto
 
-O projeto resolve o problema de fragmentação na rotina dos instrutores, que utilizam várias ferramentas desconectadas (planilhas, WhatsApp, anotações). A Guidaz integra toda a jornada (contratação → agendamento → aula → registro → avaliação) em um único hub de gestão.
+O projeto resolve a fragmentação na rotina dos instrutores autônomos — que costumam depender de planilhas, anotações manuais e mensagens desconectadas — e oferece aos alunos autonomia total para encontrar instrutores, contratar pacotes e gerenciar suas aulas. A Guidaz integra toda a jornada (**busca → contratação via Pix → agendamento → execução da aula → avaliação**) em um único hub[cite: 1].
 
-### Principais Tecnologias
-- **Frameworks**: Angular e Ionic.
-- **Arquitetura**: Componentização segmentada por perfis (Instrutor e Aluno).
-- **Estilização**: SCSS global e customizado por componente para garantir o design ergonômico.
+### Principais Tecnologias e Arquitetura
+- **Frameworks:** Angular + Ionic Framework.
+- **Arquitetura:** Modularizada por domínio e perfil de acesso (`auth`, `aluno`, `instrutor`, `perfil`, `notificacoes`), com componentes reutilizáveis (`shared`), `guards` de autenticação e `interceptors` HTTP (token JWT, tratamento global de erros e estado de carregamento).
+- **Estilização:** SCSS customizado por página/componente com suporte a temas (`variables.scss`, `auth.scss` e `dark-overrides.scss`).
+- **Recursos Inteligentes:** Leitura e parser de documentos/comprovantes (`OcrService` e `DocumentoParserService`), máscaras de entrada e geração/validação de fluxo Pix[cite: 1].
+
+---
+
+## 🚀 Funcionalidades Implementadas
+
+### 🔐 Autenticação & Conta
+- ✅ **Splash, Login e Recuperação de Senha** (`pages/auth`).
+- ✅ **Cadastro Segmentado:** Fluxos dedicados para **Aluno** e **Instrutor** (incluindo envio/validação de documentos como CNH e credenciais).
+- ✅ **Perfil & Configurações:** Edição de dados pessoais, veículo/categorias (instrutor) e preferências da conta (`pages/perfil`).
+- ✅ **Central de Notificações:** Alertas em tempo real sobre pedidos de pacotes, aprovações de pagamento e status das aulas (`pages/notificacoes`)[cite: 1].
+
+### 👨‍🎓 Jornada do Aluno (`pages/aluno`)
+- ✅ **Descoberta de Instrutores:** Listagem com busca, filtros dinâmicos e visualização completa do perfil do instrutor (veículo, categorias, bio, avaliações e disponibilidade).
+- ✅ **Contratação de Pacotes & Checkout Pix:** Escolha de pacotes de aulas, geração de pagamento Pix e envio de comprovante (`pacotes`, `pagamento-pix`, `comprovante-pix`, `meus-pedidos`).
+- ✅ **Agendamento & Calendário:** Consulta de *slots* livres e reserva autônoma de horários (`agendamento-aulas`, `calendario-aulas`).
+- ✅ **Acompanhamento & Avaliação:** Detalhes da aula agendada, histórico completo, painel de progresso/saldo de horas e avaliação pós-aula de 1 a 5 estrelas (`detalhe-aula`, `historico-aula`, `progresso-aluno`)[cite: 1].
+
+### 🚗 Jornada do Instrutor (`pages/instrutor`)
+- ✅ **Dashboard Operacional:** Resumo de próximas aulas, conclusão de aulas realizadas e indicadores rápidos (`home-instrutor`).
+- ✅ **Agenda & Disponibilidade:** Configuração de horários de atendimento e bloqueio pontual de datas/turnos (`agenda-disponibilidade`).
+- ✅ **Gestão de Pedidos & Pagamentos:** Conferência de comprovantes Pix enviados pelos alunos com aprovação ou rejeição de pacotes (`pedidos-pacote`).
+- ✅ **Gestão de Alunos & Métricas:** Acompanhamento da carteira de alunos, histórico por aluno, progresso e painel de avaliações recebidas (`gestao-alunos`, `aluno-aulas`, `progresso-instrutor`, `avaliacoes`)[cite: 1].
 
 ---
 
-### 🚀 Funcionalidades do MVP
-- ✅ **Gestão de Agenda**: Definição e bloqueio de horários disponíveis pelo instrutor.
-- ✅ **Agendamento Autônomo**: Alunos podem visualizar horários livres e reservar aulas diretamente.
-- ✅ **Controle Financeiro**: Contratação de pacotes e gestão de pagamento via Pix com validação manual.
-- ✅ **Transparência Contábil**: Controle visual e detalhado do saldo de aulas (contratadas, realizadas e pendentes).
-- ✅ **Feedback**: Sistema de avaliação pós-aula (1 a 5 estrelas) com métricas de didática e pontualidade.
+## 🗂️ Estrutura de Pastas (`src/app`)
 
----
+```text
+src/app/
+├── core/
+│   ├── animations/     # Animações de transição de rota
+│   ├── components/     # Componentes estruturais (ex: histórico de aulas)
+│   ├── guards/         # Proteção de rotas autenticadas (auth.guard.ts)
+│   ├── interceptors/   # Injeção de JWT e tratamento global de erros HTTP
+│   ├── models/         # Tipagens e interfaces (Usuário, Aula, PedidoPacote, Documento)
+│   ├── services/       # Integração com a API REST, Auth, OCR, Pix, Notificações e Toast
+│   └── utils/          # Máscaras, storage de token e utilitários de Pix
+├── pages/
+│   ├── aluno/          # Telas exclusivas do perfil Aluno
+│   ├── auth/           # Splash, Login, Cadastro (Aluno/Instrutor) e Esqueci Senha
+│   ├── instrutor/      # Telas exclusivas do perfil Instrutor
+│   ├── notificacoes/   # Central de notificações
+│   └── perfil/         # Gestão de perfil e documentos
+└── shared/
+    └── components/     # Barra de navegação inferior (bottom-nav) e dados pessoais
+```
 
 ## 💻 Pré-requisitos
 
-Antes de começar, verifique se você atendeu aos seguintes requisitos:
-- Você instalou a versão mais recente de `Node.js` (v22.22.3 ou superior) e `npm`.
-- Você possui o `Ionic CLI` instalado globalmente (`npm install -g @ionic/cli`).
-- Você tem um editor de código (recomendado: `VS Code`).
-- O **Back-end** (`guidaz-backend`) em execução na porta `8080`.
+Antes de começar, verifique se você possui instalado em sua máquina:
+- **Node.js** (`v22.22.3` ou superior) e **npm**.
+- **Ionic CLI** instalado globalmente:
+```bash
+  npm install -g @ionic/cli
+```
+- Editor de código (recomendado: **VS Code**).
+- **Back-end (`guidaz-backend`)** em execução localmente na porta `8080` (`http://localhost:8080`)[cite: 1].
 
 ---
 
@@ -56,10 +96,10 @@ Para instalar e rodar o projeto front-end, siga estas etapas:
 
 ```bash
 # Clone o repositório
-git clone https://github.com/StephanieCaroll/Guidaz-stephanie
+git clone https://github.com/StephanieCaroll/Guidaz
 
 # Entre no diretório
-cd Guidaz-stephanie
+cd Guidaz
 
 # Instale as dependências
 npm install
