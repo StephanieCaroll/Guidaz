@@ -624,4 +624,88 @@
       </ion-content>
     </ng-template>
   </ion-modal>
+
+  <ion-modal
+    [isOpen]="modalOcrAberto()"
+    (didDismiss)="fecharModalOcr()"
+    class="edit-modal ocr-modal"
+  >
+    <ng-template>
+      <ion-content class="modal-ion-content" [scrollY]="true">
+        <div class="modal-shell">
+          <div class="modal-header">
+            <div class="modal-header-left">
+              <h2>Confirmar documento</h2>
+              <p>Confira os dados extraídos automaticamente pela câmera</p>
+            </div>
+            <button class="modal-close" type="button" (click)="fecharModalOcr()">
+              <ion-icon name="close-outline"></ion-icon>
+            </button>
+          </div>
+
+          <div class="modal-body">
+            <!-- Loading do OCR -->
+            <div *ngIf="processandoOcr()" class="ocr-loading">
+              <ion-spinner name="crescent" color="primary"></ion-spinner>
+              <p>Lendo documento... {{ progressoOcr() }}%</p>
+            </div>
+
+            <!-- Erro -->
+            <div *ngIf="!processandoOcr() && erroOcr()" class="ocr-error">
+              <ion-icon name="alert-circle-outline"></ion-icon>
+              <p>{{ erroOcr() }}</p>
+            </div>
+
+            <!-- Resultado do OCR -->
+            <ng-container *ngIf="!processandoOcr() && !erroOcr() && resultadoOcr()">
+              <div class="ocr-confianca">
+                Confiança do reconhecimento:
+                <strong>{{ resultadoOcr()!.confianca | number:'1.0-0' }}%</strong>
+              </div>
+
+              <div class="field">
+                <label>Número do documento</label>
+                <input
+                  class="field-input"
+                  type="text"
+                  [(ngModel)]="numeroDocumentoEditavel"
+                  placeholder="Digite se o OCR não encontrou"
+                />
+              </div>
+
+              <div class="field" *ngFor="let k of campoOcrKeys()">
+                <label>{{ rotuloCampoOcr(k) }}</label>
+                <input
+                  class="field-input"
+                  type="text"
+                  [(ngModel)]="camposDocumentoEditaveis[k]"
+                />
+              </div>
+
+              <details class="ocr-texto-bruto">
+                <summary>Ver texto bruto do OCR</summary>
+                <pre>{{ resultadoOcr()!.textoBruto }}</pre>
+              </details>
+            </ng-container>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-cancel" (click)="fecharModalOcr()">
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="btn-save"
+              [disabled]="salvandoDocumento() || processandoOcr() || !!erroOcr()"
+              (click)="confirmarDocumento()"
+            >
+              <ion-spinner *ngIf="salvandoDocumento()" name="crescent"></ion-spinner>
+              <ion-icon *ngIf="!salvandoDocumento()" name="save-outline"></ion-icon>
+              <span>{{ salvandoDocumento() ? 'Enviando...' : 'Confirmar e salvar' }}</span>
+            </button>
+          </div>
+        </div>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
 </ion-content>

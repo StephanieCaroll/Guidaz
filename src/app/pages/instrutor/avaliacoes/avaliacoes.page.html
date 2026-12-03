@@ -1,0 +1,91 @@
+<ion-content [fullscreen]="true" class="av-content">
+  <div class="av-header">
+    <button class="av-back" type="button" aria-label="Voltar" (click)="voltar()">
+      <ion-icon name="arrow-back-outline"></ion-icon>
+    </button>
+    <div>
+      <h1>Minhas avaliações</h1>
+      <p>O que os alunos acharam das suas aulas</p>
+    </div>
+  </div>
+
+  <main class="av-wrap">
+    @if (carregando) {
+      <div class="av-estado"><ion-spinner name="crescent" color="primary"></ion-spinner><p>Carregando...</p></div>
+    } @else if (erro) {
+      <div class="av-estado av-erro">
+        <p>{{ erro }}</p>
+        <button type="button" class="av-btn" (click)="carregar()">Tentar novamente</button>
+      </div>
+    } @else if (total === 0) {
+      <div class="av-estado">
+        <ion-icon name="star-outline" class="av-vazio-icone"></ion-icon>
+        <h2>Nenhuma avaliação ainda</h2>
+        <p>Quando um aluno avaliar uma aula concluída, ela aparece aqui.</p>
+      </div>
+    } @else {
+      <section class="av-resumo">
+        <div class="av-media">
+          <strong>{{ mediaTexto }}</strong>
+          <div class="av-estrelas">
+            @for (n of estrelas; track n) {
+              <ion-icon [name]="n <= (media ?? 0) + 0.25 ? 'star' : 'star-outline'"></ion-icon>
+            }
+          </div>
+          <span>{{ total }} {{ total === 1 ? 'avaliação' : 'avaliações' }}</span>
+        </div>
+
+        <div class="av-barras">
+          @for (f of faixas; track f.estrelas) {
+            <button
+              type="button"
+              class="av-barra"
+              [class.ativa]="filtro === f.estrelas"
+              (click)="selecionarFiltro(f.estrelas)"
+              [attr.aria-label]="'Filtrar ' + f.estrelas + ' estrelas'"
+            >
+              <span class="av-barra-n">{{ f.estrelas }}<ion-icon name="star"></ion-icon></span>
+              <span class="av-trilho"><span class="av-preenchido" [style.width.%]="f.pct"></span></span>
+              <span class="av-barra-qtd">{{ f.qtd }}</span>
+            </button>
+          }
+        </div>
+      </section>
+
+      @if (filtro !== 0) {
+        <p class="av-filtro">
+          Mostrando só {{ filtro }} {{ filtro === 1 ? 'estrela' : 'estrelas' }} ·
+          <button type="button" (click)="selecionarFiltro(filtro)">limpar filtro</button>
+        </p>
+      }
+
+      <section class="av-lista">
+        @for (a of filtradas; track a.id) {
+          <article class="av-card">
+            <div class="av-card-topo">
+              <div class="av-avatar">{{ (a.nomeAluno || 'A').charAt(0).toUpperCase() }}</div>
+              <div class="av-quem">
+                <strong>{{ a.nomeAluno || 'Aluno Guidaz' }}</strong>
+                <span>{{ formatarData(a.data) }}</span>
+              </div>
+              <div class="av-estrelas pequeno">
+                @for (n of estrelas; track n) {
+                  <ion-icon [name]="n <= a.nota ? 'star' : 'star-outline'"></ion-icon>
+                }
+              </div>
+            </div>
+            @if (a.comentario) {
+              <p class="av-comentario">{{ a.comentario }}</p>
+            } @else {
+              <p class="av-comentario sem">Sem comentário por escrito.</p>
+            }
+          </article>
+        } @empty {
+          <p class="av-estado-texto">Nenhuma avaliação com essa nota.</p>
+        }
+      </section>
+    }
+  </main>
+</ion-content>
+
+<app-bottom-nav activeTab="historico"></app-bottom-nav>

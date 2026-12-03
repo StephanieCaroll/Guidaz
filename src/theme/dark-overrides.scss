@@ -1,0 +1,54 @@
+
+body.dark {
+  --ion-background-color: #0f172a;
+  --ion-text-color: #f8fafc;
+
+  ion-content,
+  .bg-light,
+  .page-container,
+  .alunos-content,
+  .pedidos-content,
+  .pacotes-content,
+  .agenda-content {
+    --background: #0f172a !important;
+    --color: #f8fafc;
+  }
+
+  /* cartões e superfícies */
+  .calendar-card, .lesson-card, .action-card, .profile-popover, .popover, .instructor-card,
+  .info-card, .aluno-card, .section-card, .inline-form-card, .empty-schedule-card, .lesson-item-card,
+  .stat-row-card, .pedido-card, .card, .state-card, .filter-popover, .notification-card,
+  .resumo-card, .qr-card, .chave-card, .upload-card, .estado-card, .vazio-card, .edit-box,
+  .menu-item, .doc-card, .account-status-card, .week-day-item .day-number,
+  .month-day-cell, .search-input-wrapper, .busca, .slot-row, .date-section, .schedule-section {
+    background: #1e293b !important;
+    color: #f1f5f9 !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+  }
+
+  .week-day-item.tem-aula .day-number,
+  .month-day-cell.tem-aula { background: #16a34a !important; color: #fff !important; }
+  .week-day-item.active .day-number,
+  .month-day-cell.active { background: #1a6bff !important; color: #fff !important; }
+
+  /* textos escuros fixos */
+  .name, .popover-name, .month-label, .section-title, .lesson-title, .action-card h3, .action-card p,
+  .instructor-name, .item-label, .user-name, .card__titulo, .lista__titulo, .pacote-titulo,
+  .card-title, .card-top h3, .popover-item, .popover-action, .stat-texts strong, .info-text strong,
+  .resumo-linha strong, .name-row h3, .day-heading, .page-title, h1.main-title {
+    color: #f8fafc !important;
+  }
+
+  .greeting, .item-value, .user-role, .bio-text, .category-text, .rating-text, .card__aluno,
+  .estado-texto, .info-text small, .doc-desc, .detalhe-label, .section-subtitle {
+    color: #94a3b8 !important;
+  }
+
+  input, textarea, select {
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    border-color: rgba(255, 255, 255, 0.15) !important;
+  }
+
+  .custom-input, ion-item.custom-input { --background: #1e293b; --color: #f8fafc; }
+}

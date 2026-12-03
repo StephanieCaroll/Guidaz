@@ -123,7 +123,7 @@ private carregar(): void {
         const percentual = contratadas > 0 ? Math.min(100, Math.round((realizadas / contratadas) * 100)) : 0;
 
         this.resumo.set({
-          horasContratadas: contratadas > 0 ? contratadas : 10,
+          horasContratadas: contratadas,
           horasRealizadas: realizadas,
           horasPendentes: pendentes,
           percentualConcluido: percentual

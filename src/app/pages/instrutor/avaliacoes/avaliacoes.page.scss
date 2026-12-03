@@ -1,0 +1,192 @@
+:host {
+  --azul: #1a6bff;
+  --azul-escuro: #0b4fd6;
+  --fundo: #f2f4f9;
+  --card: #ffffff;
+  --texto: #111827;
+  --texto2: #5b6170;
+  --borda: #e4e7f0;
+  --estrela: #f59e0b;
+  font-family: var(--guidaz-font, 'Montserrat', sans-serif);
+}
+
+:host-context(body.dark) {
+  --fundo: #0f172a;
+  --card: #1e293b;
+  --texto: #f8fafc;
+  --texto2: #94a3b8;
+  --borda: rgba(255, 255, 255, 0.1);
+}
+
+.av-content {
+  --background: var(--fundo);
+  --padding-bottom: 110px;
+}
+
+.av-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: calc(env(safe-area-inset-top) + 20px) 20px 52px;
+  border-radius: 0 0 32px 32px;
+  background: linear-gradient(135deg, var(--azul), var(--azul-escuro));
+  color: #fff;
+
+  h1 { margin: 0; font-size: 21px; font-weight: 700; }
+  p { margin: 4px 0 0; font-size: 13px; opacity: 0.88; }
+}
+
+.av-back {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--azul);
+  font-size: 20px;
+}
+
+.av-wrap {
+  max-width: 520px;
+  margin: -28px auto 0;
+  padding: 0 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.av-resumo, .av-card, .av-estado {
+  background: var(--card);
+  border: 1.5px solid var(--borda);
+  border-radius: 22px;
+  box-shadow: 0 8px 24px rgba(17, 34, 68, 0.07);
+}
+
+.av-resumo {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 16px;
+  padding: 18px;
+  align-items: center;
+}
+
+.av-media {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--texto);
+
+  strong { font-size: 38px; line-height: 1; }
+  span { font-size: 12px; color: var(--texto2); }
+}
+
+.av-estrelas {
+  display: flex;
+  gap: 2px;
+  color: var(--estrela);
+  font-size: 16px;
+
+  &.pequeno { font-size: 13px; }
+}
+
+.av-barras { display: flex; flex-direction: column; gap: 6px; }
+
+.av-barra {
+  display: grid;
+  grid-template-columns: 28px 1fr 22px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--texto2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+
+  &.ativa { background: rgba(26, 107, 255, 0.12); color: var(--azul); }
+}
+
+.av-barra-n { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; ion-icon { font-size: 11px; color: var(--estrela); } }
+.av-barra-qtd { text-align: right; font-variant-numeric: tabular-nums; }
+.av-trilho { height: 7px; border-radius: 6px; background: var(--borda); overflow: hidden; }
+.av-preenchido { display: block; height: 100%; border-radius: 6px; background: var(--estrela); }
+
+.av-filtro {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--texto2);
+  text-align: center;
+
+  button { border: 0; background: none; color: var(--azul); font: inherit; font-weight: 700; cursor: pointer; }
+}
+
+.av-lista { display: flex; flex-direction: column; gap: 12px; }
+
+.av-card { padding: 14px 16px; }
+
+.av-card-topo { display: flex; align-items: center; gap: 12px; }
+
+.av-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 14px;
+  background: rgba(26, 107, 255, 0.14);
+  color: var(--azul);
+  font-weight: 700;
+}
+
+.av-quem {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+
+  strong { color: var(--texto); font-size: 14px; }
+  span { color: var(--texto2); font-size: 11.5px; }
+}
+
+.av-comentario {
+  margin: 10px 0 0;
+  color: var(--texto);
+  font-size: 13.5px;
+  line-height: 1.5;
+
+  &.sem { color: var(--texto2); font-style: italic; }
+}
+
+.av-estado {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--texto2);
+
+  h2 { margin: 0; color: var(--texto); font-size: 17px; }
+  p { margin: 0; font-size: 13.5px; }
+}
+
+.av-vazio-icone { font-size: 44px; color: var(--estrela); }
+.av-erro p { color: #dc2626; font-weight: 600; }
+.av-estado-texto { text-align: center; color: var(--texto2); font-size: 13.5px; }
+
+.av-btn {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--azul);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

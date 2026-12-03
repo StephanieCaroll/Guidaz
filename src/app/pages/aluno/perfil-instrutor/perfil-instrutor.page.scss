@@ -342,3 +342,132 @@
     }
   }
 }
+/*  Modal de Avaliação  */
+ion-modal {
+  --border-radius: 20px;
+  --width: 90%;
+  --max-width: 400px;
+  --height: fit-content;
+  --backdrop-opacity: 0.6;
+}
+
+.modal-avaliacao-content {
+  --background: #ffffff;
+  --padding-start: 20px;
+  --padding-end: 20px;
+  --padding-top: 20px;
+  --padding-bottom: 20px;
+}
+
+.modal-avaliacao-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+
+  h2 { margin: 0; font-size: 18px; font-weight: 700; color: #111; }
+  .btn-close-modal { background: #f3f4f6; border: none; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #6b7280; }
+}
+
+.modal-subtitle { margin: 0 0 4px 0; font-size: 14px; color: #4b5563; }
+.modal-aula-desc { margin: 0 0 16px 0; font-size: 13px; color: #6b7280; font-weight: 500; }
+
+.estrelas-container {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+
+  .estrela-icon {
+    font-size: 36px;
+    color: #d1d5db;
+    cursor: pointer;
+    transition: color 0.2s;
+    &.preenchida { color: #f59e0b; }
+  }
+}
+
+.nota-descricao {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b7280;
+  margin-bottom: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.input-comentario-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 20px;
+
+  label { font-size: 12px; font-weight: 600; color: #374151; }
+  textarea {
+    border: 1.5px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 12px;
+    font-family: inherit;
+    font-size: 14px;
+    color: #111;
+    resize: none;
+    outline: none;
+    &:focus { border-color: #3b82f6; }
+  }
+}
+
+.btn-enviar-avaliacao {
+  width: 100%;
+  padding: 14px;
+  background: #1a5cff;
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+/* Estilos do card de "Avalie suas aulas" */
+.avaliacoes-pendentes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+
+  .avaliacao-pendente-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f8fafc;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+
+    .avaliacao-info {
+      display: flex;
+      flex-direction: column;
+      strong { font-size: 14px; color: #1e293b; }
+      span { font-size: 12px; color: #64748b; }
+    }
+
+    .btn-avaliar {
+      background: #eff6ff;
+      color: #2563eb;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s;
+      &:hover { background: #dbeafe; }
+    }
+  }
+}

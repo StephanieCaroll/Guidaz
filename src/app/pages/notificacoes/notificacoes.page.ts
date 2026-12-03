@@ -166,13 +166,14 @@ export class NotificacoesPage implements OnInit {
     const refId = item.referenciaId ? Number(item.referenciaId) : null;
     const textoBusca = `${item.titulo} ${item.descricao}`.toLowerCase();
 
-    const isSobrePedidoOuPix =
-      refTipo === 'PEDIDO' ||
-      textoBusca.includes('pix') ||
-      textoBusca.includes('pacote') ||
-      textoBusca.includes('comprovante');
-
+    //  INSTRUTOR 
     if (isInstrutor) {
+      const isSobrePedidoOuPix =
+        refTipo === 'PEDIDO' ||
+        textoBusca.includes('pix') ||
+        textoBusca.includes('pacote') ||
+        textoBusca.includes('comprovante');
+
       if (isSobrePedidoOuPix) {
         this.abrirModalPedidoInstrutor(refId);
         return;
@@ -187,14 +188,16 @@ export class NotificacoesPage implements OnInit {
       return;
     }
 
-    if (isSobrePedidoOuPix) {
-      if (textoBusca.includes('envie o comprovante') || textoBusca.includes('pedido de pacote criado')) {
-        void this.router.navigate(['/aluno/pagamento-pix'], {
-          queryParams: refId ? { pedidoId: refId } : undefined
-        });
-      } else {
-        void this.router.navigate(['/aluno/historico-aula']);
-      }
+    //  ALUNO 
+    const isSobrePedidoOuPix =
+      refTipo === 'PEDIDO' ||
+      textoBusca.includes('pix') ||
+      textoBusca.includes('pacote') ||
+      textoBusca.includes('comprovante');
+
+    if (isSobrePedidoOuPix && refId) {
+      // Se for pedido, delega para o método que busca os dados na API
+      this.abrirPedidoAluno(refId);
       return;
     }
 
@@ -204,6 +207,13 @@ export class NotificacoesPage implements OnInit {
     }
 
     void this.router.navigate(['/aluno/calendario']);
+  }
+
+  /** Redireciona o aluno para a tela de "Meus Pedidos" (centraliza o status) */
+  private abrirPedidoAluno(pedidoId: number): void {
+    void this.router.navigate(['/aluno/meus-pedidos'], {
+      queryParams: { pedidoId }, // opcional, caso queira destacar o pedido
+    });
   }
 
   private abrirModalPedidoInstrutor(pedidoId: number | null): void {

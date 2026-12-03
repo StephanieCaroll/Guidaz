@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
+import { Component, ChangeDetectorRef, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -20,8 +20,9 @@ import {
   documentTextOutline,
   calendarClearOutline
 } from 'ionicons/icons';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../../environments/environment';
+
+import { AuthService } from '../../../core/services/auth.service';
+import { AulaService } from '../../../core/services/aula.service';
 import { ToastService } from '../../../core/services/toast.service';
 
 @Component({
@@ -29,31 +30,21 @@ import { ToastService } from '../../../core/services/toast.service';
   templateUrl: './aluno-aulas.page.html',
   styleUrls: ['./aluno-aulas.page.scss'],
   standalone: true,
-  imports: [
-    CommonModule,
-    IonContent,
-    IonHeader,
-    IonToolbar,
-    IonIcon,
-    IonSpinner,
-    IonCard,
-    IonCardContent,
-    IonBadge
-  ]
+  imports: [CommonModule, IonContent, IonHeader, IonToolbar, IonIcon, IonSpinner, IonCard, IonCardContent, IonBadge]
 })
-export class AlunoAulasPage implements OnInit {
+export class AlunoAulasPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
+  private readonly aulaService = inject(AulaService);
   private readonly toastService = inject(ToastService);
   private readonly location = inject(Location);
   private readonly cdr = inject(ChangeDetectorRef);
-  private readonly apiUrl = environment.apiUrl;
 
-  alunoId: string | null = null;
-  alunoNome: string = 'Aluno';
+  alunoId: number | null = null;
+  alunoNome = 'Aluno';
   aulas: any[] = [];
-  carregando: boolean = false;
+  carregando = false;
 
   constructor() {
     addIcons({
@@ -71,28 +62,38 @@ export class AlunoAulasPage implements OnInit {
     }
   }
 
-  ngOnInit() {
-    this.alunoId = this.route.snapshot.paramMap.get('id');
-    if (this.alunoId) {
-      this.carregarAulasDoAluno();
-    }
+  ionViewWillEnter(): void {
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+    this.alunoId = Number.isInteger(id) && id > 0 ? id : null;
+    if (this.alunoId) this.carregarAulasDoAluno();
   }
 
-  carregarAulasDoAluno() {
+  carregarAulasDoAluno(): void {
+    const instrutorId = Number(this.auth.usuario()?.id);
+    if (!this.alunoId || !Number.isInteger(instrutorId) || instrutorId <= 0) return;
+
     this.carregando = true;
     this.cdr.detectChanges();
 
-    const url = `${this.apiUrl}/aulas/historico/aluno/${this.alunoId}`;
-
-    this.http.get<any[]>(url).subscribe({
-      next: (data) => {
-        this.aulas = data || [];
+    this.aulaService.historicoInstrutor(instrutorId).subscribe({
+      next: (lista) => {
+        const doAluno = (lista || []).filter((a) => a.alunoId === this.alunoId);
+        if (doAluno[0]?.alunoNome) this.alunoNome = doAluno[0].alunoNome;
+        this.aulas = doAluno
+          .map((a) => ({
+            dataAula: a.dataAula,
+            horaInicio: a.horaInicio,
+            local: a.localEncontro,
+            observacoes: a.observacoes,
+            status: a.status
+          }))
+          .sort((x, y) => `${y.dataAula}${y.horaInicio}`.localeCompare(`${x.dataAula}${x.horaInicio}`));
         this.carregando = false;
         this.cdr.detectChanges();
       },
       error: (err) => {
-        console.error('Erro ao carregar histórico de aulas :', err);
-        this.toastService.mostrar('Erro ao buscar as aulas do aluno.', 'erro');
+        console.error('Erro ao carregar histórico de aulas:', err);
+        void this.toastService.mostrar('Erro ao buscar as aulas do aluno.', 'erro');
         this.carregando = false;
         this.cdr.detectChanges();
       }
@@ -101,19 +102,20 @@ export class AlunoAulasPage implements OnInit {
 
   getStatusColor(status: string): string {
     switch (status?.toUpperCase()) {
-      case 'REALIZADA':
       case 'CONCLUIDA':
         return 'success';
       case 'AGENDADA':
         return 'primary';
       case 'CANCELADA':
         return 'danger';
+      case 'FALTA_ALUNO':
+        return 'warning';
       default:
         return 'medium';
     }
   }
 
-  voltar() {
+  voltar(): void {
     this.location.back();
   }
-} 
+}

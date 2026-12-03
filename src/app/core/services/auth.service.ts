@@ -2,10 +2,11 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
-import { catchError, map, tap } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 
 import { CadastroDraft, DadosCadastro, Perfil, Usuario } from '../models/user.model';
 import { environment } from '../../../environments/environment';
+import { limparToken, lerToken, salvarToken } from '../utils/token.storage';
 
 type Resultado =
   | { ok: true; perfil: Perfil }
@@ -21,106 +22,86 @@ export class AuthService {
 
   readonly draft = signal<CadastroDraft | null>(null);
 
+  private readonly _token = signal<string | null>(lerToken());
   private readonly _usuario = signal<Usuario | null>(this.lerSessao());
   readonly usuario = this._usuario.asReadonly();
-  readonly logado = computed(() => this._usuario() !== null);
+  /** Só vale como logado quem tem sessão E token */
+  readonly logado = computed(() => this._usuario() !== null && this._token() !== null);
 
   rotaInicial(perfil: Perfil): string {
     return perfil === 'instrutor' ? '/instrutor/home' : '/aluno/home';
   }
 
-  private endpointUsuario(): string {
-    const u = this._usuario();
-    if (!u) return '';
-    return u.perfil === 'instrutor'
+  private resolverPerfil(valor: unknown, fallback: Perfil = 'aluno'): Perfil {
+    const normalizado = (valor ?? '').toString().trim().toLowerCase();
+    return normalizado === 'instrutor' ? 'instrutor' : fallback;
+  }
+
+  private resolverId(reg: any): string | number | undefined {
+    if (!reg) return undefined;
+    return reg.id ?? reg.codigo ?? reg.idInstrutor ?? reg.idAluno ?? reg.idUsuario;
+  }
+
+  private endpointUsuario(perfil?: Perfil): string {
+    const perfilEfetivo = perfil ?? this.resolverPerfil(this._usuario()?.perfil, 'aluno');
+    return perfilEfetivo === 'instrutor'
       ? `${this.apiUrl}/instrutores`
       : `${this.apiUrl}/alunos`;
   }
 
-  // LOGIN
-  login(email: string, senha: string): Observable<Resultado> {
-    // Reseta estado anterior para impedir vazamento de cache entre contas
-    this._usuario.set(null);
-    try { localStorage.removeItem(KEY_SESSION); } catch {}
+  private normalizarPayloadAtualizacao(dados: Record<string, unknown>): Record<string, unknown> {
+    const copia: Record<string, unknown> = { ...dados };
 
-    const emailLimpo = email.trim().toLowerCase();
+    if ('veiculoAno' in copia) {
+      const rawAno = copia['veiculoAno'];
+      if (rawAno === null || rawAno === undefined || String(rawAno).trim() === '') {
+        copia['veiculoAno'] = null;
+      } else {
+        const parsed = Number(String(rawAno).trim());
+        copia['veiculoAno'] = Number.isNaN(parsed) ? null : Math.trunc(parsed);
+      }
+    }
 
-    return new Observable<Resultado>((observer) => {
-      this.http.post<any>(`${this.apiUrl}/auth/login`, { email: emailLimpo, senha }).subscribe({
-        next: (resp) => {
-          const bruto = resp?.usuario ?? resp;
-          const perfilBruto: string = (resp?.perfil ?? bruto?.perfil ?? '').toString().toLowerCase();
-          const perfil: Perfil = perfilBruto === 'instrutor' ? 'instrutor' : 'aluno';
-          const idForcado = bruto?.id || bruto?.codigo || bruto?.idInstrutor || bruto?.idAluno || bruto?.idUsuario;
+    if ('valorHora' in copia) {
+      const rawValor = copia['valorHora'];
+      if (rawValor === null || rawValor === undefined || String(rawValor).trim() === '') {
+        copia['valorHora'] = null;
+      } else {
+        const parsed = Number(rawValor);
+        copia['valorHora'] = Number.isNaN(parsed) ? null : parsed;
+      }
+    }
 
-          if (bruto && (idForcado || bruto.email)) {
-            this.abrirSessao({ ...bruto, id: idForcado, perfil });
-            observer.next({ ok: true, perfil });
-            observer.complete();
-          } else {
-            observer.next({ ok: false, erro: 'E-mail ou senha incorretos.' });
-            observer.complete();
-          }
-        },
-        error: (err) => {
-          if (err?.status === 401 || err?.status === 400) {
-            observer.next({ ok: false, erro: 'E-mail ou senha incorretos.' });
-            observer.complete();
-            return;
-          }
-
-          // Fallback compatível caso o endpoint /auth/login ainda não exista ou não responda
-          this.loginLegadoFallback(emailLimpo, senha, observer);
-        }
-      });
-    });
+    return copia;
   }
 
-  private loginLegadoFallback(
-    emailLimpo: string,
-    senha: string,
-    observer: { next: (value: Resultado) => void; complete: () => void }
-  ): void {
-    this.http.get<any[]>(`${this.apiUrl}/alunos`).subscribe({
-      next: (alunos) => {
-        const aluno = alunos.find(
-          (u) => u.email?.toLowerCase() === emailLimpo && (!u.senha || u.senha === senha)
-        );
+  // LOGIN
+  login(email: string, senha: string): Observable<Resultado> {
+    this.limparSessaoLocal(); // evita vazamento de dados entre contas
 
-        if (aluno && aluno.senha) {
-          const idForcado = aluno.id || aluno.codigo || aluno.idAluno || aluno.idUsuario;
-          this.abrirSessao({ ...aluno, id: idForcado, perfil: 'aluno' });
-          observer.next({ ok: true, perfil: 'aluno' });
-          observer.complete();
-          return;
-        }
-
-        this.http.get<any[]>(`${this.apiUrl}/instrutores`).subscribe({
-          next: (instrutores) => {
-            const instrutor = instrutores.find(
-              (u) => u.email?.toLowerCase() === emailLimpo && (!u.senha || u.senha === senha)
-            );
-
-            if (instrutor && instrutor.senha) {
-              const idForcado = instrutor.id || instrutor.codigo || instrutor.idInstrutor || instrutor.idUsuario;
-              this.abrirSessao({ ...instrutor, id: idForcado, perfil: 'instrutor' });
-              observer.next({ ok: true, perfil: 'instrutor' });
-            } else {
-              observer.next({ ok: false, erro: 'E-mail ou senha incorretos.' });
-            }
-            observer.complete();
-          },
-          error: () => {
-            observer.next({ ok: false, erro: 'Erro ao conectar com o servidor.' });
-            observer.complete();
+    return this.http
+      .post<any>(`${this.apiUrl}/auth/login`, { email: email.trim().toLowerCase(), senha })
+      .pipe(
+        map((resp): Resultado => {
+          const bruto = resp?.usuario ?? resp;
+          const token = resp?.token;
+          if (!token || !bruto) {
+            return { ok: false, erro: 'Resposta inválida do servidor.' };
           }
-        });
-      },
-      error: () => {
-        observer.next({ ok: false, erro: 'Erro ao conectar com o servidor.' });
-        observer.complete();
-      }
-    });
+          const perfil = this.resolverPerfil(resp?.perfil ?? bruto?.perfil, 'aluno');
+          this.abrirSessao({ ...bruto, id: this.resolverId(bruto), perfil }, token);
+          return { ok: true, perfil };
+        }),
+        catchError((err) =>
+          of<Resultado>({
+            ok: false,
+            erro:
+              err?.status === 401 || err?.status === 400
+                ? 'E-mail ou senha incorretos.'
+                : 'Erro ao conectar com o servidor.'
+          })
+        )
+      );
   }
 
   // CADASTRO
@@ -128,59 +109,36 @@ export class AuthService {
     const draft = this.draft();
     if (!draft) return of({ ok: false, erro: 'Preencha primeiro e-mail e senha.' });
 
-    const payload = { ...dados, email: draft.email.trim(), senha: draft.senha, perfil: draft.perfil, ...dadosEspecificos };
-    const endpoint = draft.perfil === 'instrutor'
+    const perfilDraft = this.resolverPerfil(draft.perfil, 'aluno');
+    const payload = this.normalizarPayloadAtualizacao({
+      ...dados,
+      email: draft.email.trim().toLowerCase(),
+      senha: draft.senha,
+      perfil: perfilDraft,
+      ...dadosEspecificos
+    });
+    const endpoint = perfilDraft === 'instrutor'
       ? `${this.apiUrl}/instrutores/cadastrar`
       : `${this.apiUrl}/alunos/cadastrar`;
 
-    return new Observable<Resultado>((observer) => {
-      this.http.post(endpoint, payload, { responseType: 'text' }).subscribe({
-        next: () => {
-          const listaEndpoint = draft.perfil === 'instrutor' ? '/instrutores' : '/alunos';
-          this.http.get<any[]>(`${this.apiUrl}${listaEndpoint}`).subscribe({
-            next: (lista) => {
-              const novoUsuario = lista.find(u => u.email?.toLowerCase() === draft.email.trim().toLowerCase());
-              if (novoUsuario) {
-                const idForcado = novoUsuario.id || novoUsuario.codigo || novoUsuario.idAluno || novoUsuario.idInstrutor;
-                this.abrirSessao({ ...novoUsuario, id: idForcado, perfil: draft.perfil });
-              } else {
-                const { senha: _senha, ...payloadSemSenha } = payload;
-                this.abrirSessao({ ...payloadSemSenha, perfil: draft.perfil });
-              }
-              this.draft.set(null);
-              observer.next({ ok: true, perfil: draft.perfil });
-              observer.complete();
-            },
-            error: () => {
-              const { senha: _senha, ...payloadSemSenha } = payload;
-              this.abrirSessao({ ...payloadSemSenha, perfil: draft.perfil });
-              this.draft.set(null);
-              observer.next({ ok: true, perfil: draft.perfil });
-              observer.complete();
-            }
-          });
-        },
-        error: (err) => {
-          const corpo = typeof err?.error === 'string'
-            ? err.error
-            : JSON.stringify(err?.error ?? '');
-
-          const ehCpfDuplicado =
-            corpo.toLowerCase().includes('cpf') ||
-            corpo.toLowerCase().includes('duplicate') ||
-            corpo.includes('1062') ||
-            err?.status === 409;
-
-          observer.next({
-            ok: false,
-            erro: ehCpfDuplicado
-              ? 'Cpf ja cadastrado'
-              : 'Erro ao realizar cadastro no servidor.'
-          });
-          observer.complete();
+    return this.http.post<any>(endpoint, payload).pipe(
+      map((resp): Resultado => {
+        const bruto = resp?.usuario;
+        const token = resp?.token;
+        if (!token || !bruto) {
+          return { ok: false, erro: 'Resposta inválida do servidor.' };
         }
-      });
-    });
+        this.abrirSessao({ ...bruto, id: this.resolverId(bruto), perfil: perfilDraft }, token);
+        this.draft.set(null);
+        return { ok: true, perfil: perfilDraft };
+      }),
+      catchError((err) => {
+        const msg = typeof err?.error?.erro === 'string'
+          ? err.error.erro
+          : 'Erro ao realizar cadastro no servidor.';
+        return of<Resultado>({ ok: false, erro: msg });
+      })
+    );
   }
 
   // BUSCAR DO BANCO
@@ -188,34 +146,28 @@ export class AuthService {
     const atual = this._usuario();
     if (!atual) return of(null);
 
-    const id = atual.id || (atual as any).codigo || (atual as any).idAluno || (atual as any).idInstrutor;
+    const id = this.resolverId(atual);
+    if (!id) return of(atual);
 
-    if (!id) {
-      console.warn('Sem ID na sessão para buscar. Usando os dados locais.');
-      return of(atual);
-    }
-
-    const endpoint = atual.perfil === 'instrutor'
-      ? `${this.apiUrl}/instrutores/${id}`
-      : `${this.apiUrl}/alunos/${id}`;
-
-    return this.http.get<Usuario>(endpoint).pipe(
-      tap((usuarioBanco: any) => {
-        if (usuarioBanco) {
-          const { senha: _senha, ...bancoLimpo } = usuarioBanco;
-          const idBanco = bancoLimpo.id || bancoLimpo.codigo || bancoLimpo.idAluno || bancoLimpo.idInstrutor;
-          const atualizado: Usuario = {
-            ...atual,
-            ...bancoLimpo,
-            id: idBanco || id,
-            perfil: atual.perfil
-          };
-          this._usuario.set(atualizado);
-          this.salvarSessao(atualizado);
-        }
+    const perfilAtual = this.resolverPerfil(atual.perfil, 'aluno');
+    return this.http.get<Usuario>(`${this.endpointUsuario(perfilAtual)}/${id}`).pipe(
+      map((usuarioBanco: any) => {
+        if (!usuarioBanco) return atual;
+        const { senha: _senha, ...bancoLimpo } = usuarioBanco;
+        const atualizado: Usuario = {
+          ...atual,
+          ...Object.fromEntries(
+            Object.entries(bancoLimpo).filter(([, v]) => v !== undefined && v !== null)
+          ),
+          id: this.resolverId(bancoLimpo) || id,
+          perfil: perfilAtual
+        } as Usuario;
+        this._usuario.set(atualizado);
+        this.salvarSessao(atualizado);
+        return atualizado;
       }),
       catchError((err) => {
-        console.error('Erro ao buscar usuário do banco:', err);
+        console.warn('Aviso: Não foi possível sincronizar com o servidor. Usando dados locais.', err.status);
         return of(atual);
       })
     );
@@ -224,16 +176,16 @@ export class AuthService {
   // ATUALIZAR PERFIL
   atualizarPerfil(dadosNovos: Record<string, unknown>): Observable<Usuario> {
     const atual = this._usuario();
-    const id = atual?.id || (atual as any)?.codigo || (atual as any)?.idAluno || (atual as any)?.idInstrutor;
+    const id = this.resolverId(atual);
 
     if (!atual || !id) {
-      console.error('Tentativa de atualizar sem ID na sessão:', atual);
       return throwError(() => new Error('ID_DO_USUARIO_INVALIDO'));
     }
 
-    const endpoint = this.endpointUsuario();
-    const url = `${endpoint}/${id}`;
-    const payloadCompleto = { ...atual, ...dadosNovos, id: id };
+    const perfilAtual = this.resolverPerfil(atual.perfil, 'aluno');
+    const url = `${this.endpointUsuario(perfilAtual)}/${id}`;
+    const novosNormalizados = this.normalizarPayloadAtualizacao(dadosNovos);
+    const payloadCompleto = this.normalizarPayloadAtualizacao({ ...atual, ...novosNormalizados, id });
 
     delete (payloadCompleto as any).senha;
     delete (payloadCompleto as any).perfil;
@@ -243,15 +195,18 @@ export class AuthService {
         let respostaJson: any = null;
         try { respostaJson = resp ? JSON.parse(resp) : null; } catch (e) {}
 
-        const { senha: _sNovos, ...novosLimpos } = dadosNovos as any;
+        const { senha: _sNovos, ...novosLimpos } = novosNormalizados as any;
         const { senha: _sResp, ...respLimpa } = respostaJson ?? {};
+        const respSemNulos = Object.fromEntries(
+          Object.entries(respLimpa).filter(([, v]) => v !== undefined && v !== null)
+        );
 
         const atualizado: Usuario = {
           ...atual,
           ...novosLimpos,
-          ...respLimpa,
-          id: id,
-          perfil: atual.perfil
+          ...respSemNulos,
+          id,
+          perfil: perfilAtual
         } as Usuario;
 
         this._usuario.set(atualizado);
@@ -268,34 +223,25 @@ export class AuthService {
   // UPLOAD FOTO DE PERFIL
   uploadFoto(file: File): Observable<Usuario> {
     const usuario = this._usuario();
-    const id = usuario?.id || (usuario as any)?.codigo || (usuario as any)?.idAluno || (usuario as any)?.idInstrutor;
+    const id = this.resolverId(usuario);
 
     if (!usuario || !id) {
       return throwError(() => new Error('USUARIO_NAO_LOGADO'));
     }
 
-    const endpoint = this.endpointUsuario();
-    const url = `${endpoint}/${id}/foto`;
+    const perfilAtual = this.resolverPerfil(usuario.perfil, 'aluno');
+    const url = `${this.endpointUsuario(perfilAtual)}/${id}/foto`;
 
     const formData = new FormData();
     formData.append('foto', file);
 
     return this.http.post<Usuario>(url, formData).pipe(
       map((resp: any) => {
-        let usuarioRetornado = resp;
-        if (typeof resp === 'string') {
-          try { usuarioRetornado = JSON.parse(resp); } catch (e) {}
-        }
-
-        const { senha: _sRet, ...retornadoLimpo } = usuarioRetornado ?? {};
-
-        const atualizado: Usuario = {
-          ...usuario,
-          ...retornadoLimpo,
-          id: id,
-          perfil: usuario.perfil
-        };
-
+        const { senha: _sRet, ...retornadoLimpo } = resp ?? {};
+        const respSemNulos = Object.fromEntries(
+          Object.entries(retornadoLimpo).filter(([, v]) => v !== undefined && v !== null)
+        );
+        const atualizado: Usuario = { ...usuario, ...respSemNulos, id, perfil: perfilAtual } as Usuario;
         this._usuario.set(atualizado);
         this.salvarSessao(atualizado);
         return atualizado;
@@ -310,32 +256,42 @@ export class AuthService {
   // ALTERAR SENHA
   alterarSenha(atualSenha: string, novaSenha: string): Observable<void> {
     const usuario = this._usuario();
-    const id = usuario?.id || (usuario as any)?.codigo || (usuario as any)?.idAluno || (usuario as any)?.idInstrutor;
+    if (!usuario) return throwError(() => new Error('USUARIO_NAO_LOGADO'));
 
-    if (!usuario || !id) return throwError(() => new Error('USUARIO_NAO_LOGADO'));
-
-    const endpoint = this.endpointUsuario();
-    const payload = { id: id, email: usuario.email, senhaAtual: atualSenha, novaSenha };
-
-    return this.http.put<void>(`${endpoint}/alterar-senha`, payload).pipe(
-      catchError((err) => {
-        return throwError(() => new Error('SENHA_ATUAL'));
-      })
-    );
+    const perfilAtual = this.resolverPerfil(usuario.perfil, 'aluno');
+    return this.http
+      .put<void>(`${this.endpointUsuario(perfilAtual)}/alterar-senha`, { senhaAtual: atualSenha, novaSenha })
+      .pipe(
+        catchError((err) => {
+          const msg = String(err?.error?.erro ?? '').toLowerCase();
+          return throwError(() => new Error(msg.includes('atual') ? 'SENHA_ATUAL' : 'ERRO_SENHA'));
+        })
+      );
   }
 
   // LOGOUT E SESSÃO
   logout(): void {
     this.draft.set(null);
-    this._usuario.set(null);
-    try { localStorage.removeItem(KEY_SESSION); } catch {}
+    this.limparSessaoLocal();
     void this.router.navigateByUrl('/login', { replaceUrl: true });
   }
 
-  private abrirSessao(reg: any): void {
+  private limparSessaoLocal(): void {
+    this._usuario.set(null);
+    this._token.set(null);
+    limparToken();
+    try { localStorage.removeItem(KEY_SESSION); } catch {}
+  }
+
+  private abrirSessao(reg: any, token: string): void {
     const { senha: _senha, ...usuario } = reg;
-    this.salvarSessao(usuario);
-    this._usuario.set(usuario);
+    const perfil = this.resolverPerfil(usuario?.perfil, 'aluno');
+    const id = this.resolverId(usuario);
+    const sessao = { ...usuario, ...(id !== undefined ? { id } : {}), perfil } as Usuario;
+    salvarToken(token);
+    this._token.set(token);
+    this.salvarSessao(sessao);
+    this._usuario.set(sessao);
   }
 
   private salvarSessao(usuario: Usuario): void {

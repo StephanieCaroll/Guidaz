@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, computed, inject } from '@angular/core';
+import { Component, ElementRef, ViewChild, computed, inject, signal, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -42,14 +42,21 @@ import {
   cardOutline,
   ribbonOutline,
   warningOutline,
-  alertCircleOutline
+  alertCircleOutline,
+  refreshOutline,
+  saveOutline,
+  eyeOutline
 } from 'ionicons/icons';
 
 import { AuthService } from '../../core/services/auth.service';
 import { SettingsService, FontSize, Language } from '../../core/services/settings.service';
 import { ToastService } from '../../core/services/toast.service';
+import { InstrutorService } from '../../core/services/instrutor.service';
+import { OcrService } from '../../core/services/ocr.service';
+import { DocumentoParserService } from '../../core/services/documento-parser.service';
 import { BottomNavComponent } from '../../shared/components/bottom-nav/bottom-nav.component';
 import { environment } from '../../../environments/environment';
+import { ResultadoOcr, TipoDocumentoOcr } from '../../core/models/documento.model';
 
 interface UsuarioPerfil {
   id?: number | string;
@@ -109,7 +116,14 @@ interface DocumentoDetranItem {
   icone: string;
   arquivoNome: string;
   enviado: boolean;
+  url?: string; 
 }
+
+const MAPA_TIPO_OCR: Record<ChaveDocumentoDetran, TipoDocumentoOcr> = {
+  cnh: 'CNH',
+  credencial: 'CREDENCIAL',
+  certidao: 'CERTIDAO',
+};
 
 @Component({
   selector: 'app-perfil',
@@ -135,6 +149,11 @@ export class PerfilPage {
   private readonly router = inject(Router);
   private readonly alertCtrl = inject(AlertController);
   private readonly actionSheetCtrl = inject(ActionSheetController);
+  private readonly instrutorService = inject(InstrutorService);
+  private readonly ocrService = inject(OcrService);
+  private readonly parserService = inject(DocumentoParserService);
+  
+  private readonly cdr = inject(ChangeDetectorRef);
 
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
   @ViewChild('docInput') docInput?: ElementRef<HTMLInputElement>;
@@ -167,24 +186,10 @@ export class PerfilPage {
 
   readonly biografia = computed(() => this.u()?.biografia || '');
 
-  readonly resumo = computed(() => {
-    const u = this.u();
-    if (!u) return '';
-
-    if (this.isInstrutor()) {
-      return u.valorHora != null && u.valorHora !== ('' as any)
-        ? `${Number(u.valorHora).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} / h`
-        : '';
-    }
-
-    const partes: string[] = [];
-    if (u.categoria) partes.push(`${this.t('categoria')} ${u.categoria}`);
-    if (u.saldoAulas != null) partes.push(`${u.saldoAulas} ${this.t('aulas')}`);
-    return partes.join(' - ');
-  });
-
   abaAtiva: 'conta' | 'agendamentos' | 'estatisticas' = 'conta';
   documentoEmSelecao: ChaveDocumentoDetran | null = null;
+  
+  carregandoDocs = true;
 
   documentosObrigatorios: DocumentoDetranItem[] = [
     {
@@ -242,6 +247,22 @@ export class PerfilPage {
 
   editForm: EditForm = this.formVazio();
 
+  readonly modalOcrAberto = signal(false);
+  readonly processandoOcr = signal(false);
+  readonly progressoOcr = signal(0);
+  readonly resultadoOcr = signal<ResultadoOcr | null>(null);
+  readonly erroOcr = signal('');
+  readonly salvandoDocumento = signal(false);
+
+  readonly modalVisualizarAberto = signal(false);
+  readonly imagemVisualizando = signal<string | null>(null);
+
+  private arquivoDocumentoAtual: File | null = null;
+  private _chaveModal: ChaveDocumentoDetran | null = null;
+
+  numeroDocumentoEditavel = '';
+  camposDocumentoEditaveis: Record<string, string> = {};
+
   constructor() {
     addIcons({
       arrowBackOutline,
@@ -272,7 +293,10 @@ export class PerfilPage {
       cardOutline,
       ribbonOutline,
       warningOutline,
-      alertCircleOutline
+      alertCircleOutline,
+      refreshOutline,
+      saveOutline,
+      eyeOutline
     });
   }
 
@@ -280,6 +304,58 @@ export class PerfilPage {
     this.authService.buscarDoBanco().subscribe({
       error: () => {}
     });
+
+    this.carregarDocumentosDoBanco();
+  }
+
+  async carregarDocumentosDoBanco() {
+    if (!this.isInstrutor()) {
+      this.carregandoDocs = false;
+      return;
+    }
+
+    const id = this.instrutorId();
+    if (!id) {
+      this.carregandoDocs = false;
+      return;
+    }
+
+    this.carregandoDocs = true;
+
+    try {
+      const docsApi = await this.instrutorService.listarDocumentos(id).toPromise();
+      const u = this.u();
+      
+      this.documentosObrigatorios = this.documentosObrigatorios.map(doc => {
+        const apiEncontrado = docsApi?.find((d: any) => d.tipo === MAPA_TIPO_OCR[doc.chave]);
+        const temNoBanco = apiEncontrado !== undefined;
+        
+        const temNoUsuario = 
+          (doc.chave === 'cnh' && !!u?.cnh) || 
+          (doc.chave === 'credencial' && !!u?.credencial);
+
+        const estaEnviado = temNoBanco || temNoUsuario;
+
+        return { 
+          ...doc, 
+          enviado: estaEnviado,
+          arquivoNome: apiEncontrado ? apiEncontrado.nomeArquivo : doc.arquivoNome,
+          url: apiEncontrado ? (apiEncontrado as any).url : undefined 
+        };
+      });
+
+    } catch {
+      // Se der erro na API, tenta pelo menos usar os dados do usuário
+      const u = this.u();
+      this.documentosObrigatorios = this.documentosObrigatorios.map(doc => {
+        if (doc.chave === 'cnh' && u?.cnh) return { ...doc, enviado: true };
+        if (doc.chave === 'credencial' && u?.credencial) return { ...doc, enviado: true };
+        return doc;
+      });
+    } finally {
+      this.carregandoDocs = false;
+      this.cdr.detectChanges(); // Força a tela a atualizar assim que a API responde
+    }
   }
 
   selecionarAba(aba: 'conta' | 'agendamentos' | 'estatisticas'): void {
@@ -287,6 +363,16 @@ export class PerfilPage {
   }
 
   selecionarDocumento(chave: ChaveDocumentoDetran): void {
+    const doc = this.documentosObrigatorios.find(d => d.chave === chave);
+    
+    // Se já foi enviado, abre a visualização (se você tiver o modal no HTML)
+    if (doc?.enviado && this.modalVisualizarAberto) {
+      this.imagemVisualizando.set(doc.url || this.fotoUrl() || 'https://via.placeholder.com/400x300?text=Documento+Enviado');
+      this.modalVisualizarAberto.set(true);
+      return;
+    }
+
+    // Se não, abre o seletor de arquivo
     this.documentoEmSelecao = chave;
     const input = this.docInput?.nativeElement;
     if (!input) return;
@@ -294,7 +380,12 @@ export class PerfilPage {
     input.click();
   }
 
-  onDocumentoSelecionado(event: Event): void {
+  fecharModalVisualizar(): void {
+    this.modalVisualizarAberto.set(false);
+    this.imagemVisualizando.set(null);
+  }
+
+  async onDocumentoSelecionado(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const arquivo = input.files?.[0];
     const chave = this.documentoEmSelecao;
@@ -302,13 +393,132 @@ export class PerfilPage {
 
     if (!arquivo || !chave) return;
 
-    const doc = this.documentosObrigatorios.find(item => item.chave === chave);
-    if (!doc) return;
+    this.arquivoDocumentoAtual = arquivo;
+    this._chaveModal = chave;
+    this.resultadoOcr.set(null);
+    this.numeroDocumentoEditavel = '';
+    this.camposDocumentoEditaveis = {};
+    this.erroOcr.set('');
+    this.progressoOcr.set(0);
 
-    doc.arquivoNome = arquivo.name;
-    doc.enviado = true;
+    if (arquivo.type === 'application/pdf') {
+      this.modalOcrAberto.set(true);
+      this.erroOcr.set(
+        'PDF detectado. O OCR automático só funciona com imagens. ' +
+        'O arquivo será enviado assim mesmo — confira o número manualmente se precisar.'
+      );
+      return;
+    }
 
-    this.toastService.presentToast(`${doc.titulo} anexado: ${arquivo.name}`, 'success');
+    this.modalOcrAberto.set(true);
+    this.processandoOcr.set(true);
+
+    try {
+      const { texto, confianca } = await this.ocrService.reconhecer(arquivo, (p) =>
+        this.progressoOcr.set(p)
+      );
+
+      const tipoEsperado = MAPA_TIPO_OCR[chave];
+      const resultado = this.parserService.parse(texto, tipoEsperado, confianca);
+
+      this.resultadoOcr.set(resultado);
+      this.numeroDocumentoEditavel = resultado.numero ?? '';
+      this.camposDocumentoEditaveis = Object.fromEntries(
+        Object.entries(resultado.campos).map(([k, v]) => [k, v ?? ''])
+      );
+    } catch (e) {
+      console.error(e);
+      this.erroOcr.set(
+        'Não foi possível ler a imagem. Você pode informar o número manualmente ou tentar outra foto.'
+      );
+    } finally {
+      this.processandoOcr.set(false);
+    }
+  }
+
+  fecharModalOcr(): void {
+    this.modalOcrAberto.set(false);
+    this.resultadoOcr.set(null);
+    this.erroOcr.set('');
+    this.numeroDocumentoEditavel = '';
+    this.camposDocumentoEditaveis = {};
+    this.arquivoDocumentoAtual = null;
+    this._chaveModal = null;
+  }
+
+  campoOcrKeys(): string[] {
+    return Object.keys(this.camposDocumentoEditaveis);
+  }
+
+  rotuloCampoOcr(chave: string): string {
+    const mapa: Record<string, string> = {
+      cpf: 'CPF',
+      validade: 'Validade',
+      categoria: 'Categoria',
+      nascimento: 'Nascimento',
+      orgao: 'Órgão',
+      dataEmissao: 'Data de emissão',
+    };
+    return mapa[chave] ?? chave;
+  }
+
+  async confirmarDocumento(): Promise<void> {
+    const chave = this._chaveModal;
+    if (!this.arquivoDocumentoAtual || !chave) return;
+
+    const instrutorId = this.instrutorId();
+    if (!instrutorId) {
+      this.toastService.presentToast('Sessão inválida. Faça login novamente.', 'danger');
+      return;
+    }
+
+    const tipoApi = MAPA_TIPO_OCR[chave];
+
+    this.salvandoDocumento.set(true);
+    try {
+      await this.instrutorService
+        .enviarDocumento(instrutorId, tipoApi, this.arquivoDocumentoAtual)
+        .toPromise();
+
+      if (this.numeroDocumentoEditavel) {
+        if (chave === 'cnh') {
+          await this.authService
+            .atualizarPerfil({ cnh: this.numeroDocumentoEditavel })
+            .toPromise();
+        } else if (chave === 'credencial') {
+          await this.authService
+            .atualizarPerfil({ credencial: this.numeroDocumentoEditavel })
+            .toPromise();
+        }
+      }
+
+      const doc = this.documentosObrigatorios.find(d => d.chave === chave);
+      if (doc) {
+        doc.arquivoNome = this.arquivoDocumentoAtual.name;
+        doc.enviado = true;
+      }
+
+      this.toastService.presentToast(
+        `${doc?.titulo ?? 'Documento'} enviado com sucesso!`,
+        'success'
+      );
+      this.fecharModalOcr();
+      this.carregarDocumentosDoBanco(); // Atualiza a lista toda
+    } catch (e: any) {
+      console.error(e);
+      this.toastService.presentToast(
+        e?.message || 'Não foi possível enviar o documento. Tente novamente.',
+        'danger'
+      );
+    } finally {
+      this.salvandoDocumento.set(false);
+    }
+  }
+
+  private instrutorId(): number | null {
+    const raw = this.u()?.id;
+    const n = Number(raw);
+    return Number.isInteger(n) && n > 0 ? n : null;
   }
 
   goBack(): void {

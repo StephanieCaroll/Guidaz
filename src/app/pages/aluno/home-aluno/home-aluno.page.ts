@@ -27,6 +27,7 @@ import {
 import { AuthService } from '../../../core/services/auth.service';
 import { AulaHistoricoApi, AulaService } from '../../../core/services/aula.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { NotificacaoService } from '../../../core/services/notificacao.service'; 
 import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom-nav.component';
 import { environment } from '../../../../environments/environment';
 
@@ -119,12 +120,13 @@ export class HomeAlunoPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly aulaService = inject(AulaService);
   private readonly toastService = inject(ToastService);
+  private readonly notificacaoService = inject(NotificacaoService); 
 
   nomeAluno = '';
   emailAluno = '';
   fotoUrl = '';
   temFoto = false;
-  temNotificacao = true;
+  temNotificacao = false; 
 
   perfilMenuAberto = false;
 
@@ -180,17 +182,37 @@ export class HomeAlunoPage implements OnInit {
     this.carregarUsuario();
     this.atualizarCalendario();
     this.carregarDadosAluno();
+    this.verificarNotificacoes(); // <-- Adicionado aqui
   }
 
   ionViewWillEnter() {
     this.carregarUsuario();
     this.carregarDadosAluno();
+    this.verificarNotificacoes(); // <-- Adicionado aqui
     this.auth.buscarDoBanco().subscribe({
       next: () => {
         this.carregarUsuario();
         this.carregarDadosAluno();
       },
       error: (err) => console.error('Erro ao recarregar usuário na home:', err)
+    });
+  }
+
+  // --- NOVA FUNÇÃO: Verifica no banco se existem notificações não lidas ---
+  private verificarNotificacoes() {
+    const u: any = this.auth.usuario();
+    const id = Number(u?.id);
+    if (!Number.isInteger(id) || id <= 0) return;
+
+    this.notificacaoService.listar(id, u.perfil || 'ALUNO').subscribe({
+      next: (lista) => {
+        // Só tem notificação se existir alguma que NÃO foi lida (lida === false)
+        this.temNotificacao = lista.some(n => !n.lida);
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.temNotificacao = false;
+      }
     });
   }
 
@@ -267,7 +289,6 @@ export class HomeAlunoPage implements OnInit {
 
     if (!Number.isInteger(alunoId) || alunoId <= 0) return;
 
-    // 1. Próximas 3 aulas para os cards
     this.aulaService.proximasAluno(alunoId, 3).subscribe({
       next: (lista) => {
         this.aulas = (lista || []).slice(0, 3).map(item => this.mapearAula(item));
@@ -276,7 +297,6 @@ export class HomeAlunoPage implements OnInit {
       error: (err) => console.error('Erro ao carregar próximas aulas:', err)
     });
 
-    // 2. Histórico completo para calcular o progresso localmente sem dependência de rotas extras
     this.aulaService.historicoAluno(alunoId).subscribe({
       next: (todas) => {
         const listaValida = (todas || []).filter(item => item.status !== 'CANCELADA');
@@ -295,7 +315,7 @@ export class HomeAlunoPage implements OnInit {
         this.progresso = {
           categoria: cat ? `Categoria ${cat}` : this.progresso.categoria,
           realizadas: concluidas,
-          total: total > 0 ? total : 10
+          total: total
         };
 
         this.cdr.detectChanges();

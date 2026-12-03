@@ -1,3 +1,5 @@
+import { AbstractControl, ValidationErrors } from '@angular/forms';
+
 const digitos = (v: string) => v.replace(/\D/g, '');
 
 export const maskCpf = (v: string): string => {
@@ -35,3 +37,39 @@ export const PATTERNS = {
   cep: /^\d{5}-\d{3}$/,
   data: /^(0[1-9]|[12]\d|3[01])\/(0[1-9]|1[0-2])\/\d{4}$/,
 } as const;
+
+/** Confere os dígitos verificadores do CPF. */
+export function cpfValido(valor: string): boolean {
+  const d = digitos(valor ?? '');
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  for (let t = 9; t < 11; t++) {
+    let soma = 0;
+    for (let i = 0; i < t; i++) soma += Number(d[i]) * (t + 1 - i);
+    let dv = (soma * 10) % 11;
+    if (dv === 10) dv = 0;
+    if (dv !== Number(d[t])) return false;
+  }
+  return true;
+}
+
+export function cpfValidator(c: AbstractControl): ValidationErrors | null {
+  const v = String(c.value ?? '');
+  if (!PATTERNS.cpf.test(v)) return null;
+  return cpfValido(v) ? null : { cpfInvalido: true };
+}
+
+export function nascimentoValidator(c: AbstractControl): ValidationErrors | null {
+  const v = String(c.value ?? '');
+  if (!PATTERNS.data.test(v)) return null;
+  const [dia, mes, ano] = v.split('/').map(Number);
+  const data = new Date(ano, mes - 1, dia);
+  if (data.getFullYear() !== ano || data.getMonth() !== mes - 1 || data.getDate() !== dia) {
+    return { nascimentoInvalido: 'Data de nascimento inválida.' };
+  }
+  const hoje = new Date();
+  let idade = hoje.getFullYear() - ano;
+  if (hoje.getMonth() < mes - 1 || (hoje.getMonth() === mes - 1 && hoje.getDate() < dia)) idade--;
+  if (idade < 18) return { nascimentoInvalido: 'É necessário ter 18 anos ou mais.' };
+  if (idade > 110) return { nascimentoInvalido: 'Data de nascimento inválida.' };
+  return null;
+}

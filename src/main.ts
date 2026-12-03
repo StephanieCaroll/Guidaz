@@ -7,6 +7,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { routes } from './app/app.routes';
 import { AppComponent } from './app/app.component';
 import { environment } from './environments/environment';
+import { authInterceptor } from './app/core/interceptors/auth.interceptor';
 import { httpErrorInterceptor } from './app/core/interceptors/http-error.interceptor';
 
 if (environment.production) {
@@ -18,6 +19,6 @@ bootstrapApplication(AppComponent, {
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideIonicAngular(),
     provideRouter(routes, withPreloading(PreloadAllModules)),
-    provideHttpClient(withInterceptors([httpErrorInterceptor]))
+    provideHttpClient(withInterceptors([authInterceptor, httpErrorInterceptor]))
   ],
 });

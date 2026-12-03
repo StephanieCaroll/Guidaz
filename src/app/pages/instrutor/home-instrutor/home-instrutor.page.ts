@@ -30,6 +30,7 @@ import {
 import { AuthService } from '../../../core/services/auth.service';
 import { AulaHistoricoApi, AulaService } from '../../../core/services/aula.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { NotificacaoService } from '../../../core/services/notificacao.service'; 
 import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom-nav.component';
 import { environment } from '../../../../environments/environment';
 
@@ -124,12 +125,13 @@ export class HomeInstrutorPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly aulaService = inject(AulaService);
   private readonly toastService = inject(ToastService);
+  private readonly notificacaoService = inject(NotificacaoService); 
 
   nomeInstrutor = '';
   emailInstrutor = '';
   fotoUrl = '';
   temFoto = false;
-  temNotificacao = true;
+  temNotificacao = false; 
 
   perfilMenuAberto = false;
 
@@ -180,11 +182,30 @@ export class HomeInstrutorPage implements OnInit {
     this.carregarUsuario();
     this.atualizarCalendario();
     this.carregarDadosInstrutor();
+    this.verificarNotificacoes(); 
   }
 
   ionViewWillEnter() {
     this.carregarUsuario();
     this.carregarDadosInstrutor();
+    this.verificarNotificacoes(); 
+  }
+
+  private verificarNotificacoes() {
+    const u: any = this.auth.usuario();
+    const id = Number(u?.id);
+    if (!Number.isInteger(id) || id <= 0) return;
+
+    this.notificacaoService.listar(id, u.perfil || 'INSTRUTOR').subscribe({
+      next: (lista) => {
+       
+        this.temNotificacao = lista.some(n => !n.lida);
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.temNotificacao = false;
+      }
+    });
   }
 
   get mediaTexto(): string {
@@ -241,7 +262,7 @@ export class HomeInstrutorPage implements OnInit {
     return `${MESES_LONGOS[this.mesReferenciaExpandido.getMonth()]} ${this.mesReferenciaExpandido.getFullYear()}`;
   }
 
-  /* MENU DO PERFIL (CLIQUE) */
+  /* MENU DO PERFIL */
 
   togglePerfilMenu(ev?: Event) {
     ev?.stopPropagation();
@@ -299,7 +320,6 @@ export class HomeInstrutorPage implements OnInit {
     const instrutorId = Number(this.auth.usuario()?.id);
     if (!Number.isInteger(instrutorId) || instrutorId <= 0) return;
 
-    // 1. Todas as aulas para o calendário (bolinhas verdes) e resumo do dia
     this.aulaService.historicoInstrutor(instrutorId).subscribe({
       next: (lista) => {
         this.aulas = (lista || []).map(item => this.mapearAula(item));
@@ -316,7 +336,6 @@ export class HomeInstrutorPage implements OnInit {
       error: (err) => console.error('Erro ao carregar aulas do instrutor:', err)
     });
 
-    // 2. Próximas 3 aulas agendadas
     this.aulaService.proximasInstrutor(instrutorId, 3).subscribe({
       next: (lista) => {
         this.proximasAulas = (lista || []).slice(0, 3).map(item => this.mapearAula(item));
@@ -325,7 +344,6 @@ export class HomeInstrutorPage implements OnInit {
       error: (err) => console.error('Erro ao carregar próximas aulas:', err)
     });
 
-    // 3. Resumo geral
     this.aulaService.resumoInstrutor(instrutorId).subscribe({
       next: (res) => {
         this.mini = {
@@ -533,7 +551,7 @@ export class HomeInstrutorPage implements OnInit {
     this.menuAbertoId = null;
   }
 
-  editarAula(aula: Aula, ev?: Event) {
+editarAula(aula: Aula, ev?: Event) {
     ev?.stopPropagation();
     this.fecharMenu();
     if (this.processandoAcao) return;
@@ -548,7 +566,12 @@ export class HomeInstrutorPage implements OnInit {
       },
       error: (err) => {
         this.processandoAcao = false;
-        const msg = err?.error?.message || 'Não foi possível concluir a aula.';
+        const msg =
+          err?.error?.erro ||
+          err?.error?.message ||
+          err?.error?.detail ||
+          (typeof err?.error === 'string' ? err.error : '') ||
+          'Não foi possível concluir a aula.';
         void this.toastService.mostrar(msg, 'erro');
       }
     });
@@ -569,7 +592,12 @@ export class HomeInstrutorPage implements OnInit {
       },
       error: (err) => {
         this.processandoAcao = false;
-        const msg = err?.error?.message || 'Não foi possível cancelar a aula.';
+        const msg =
+          err?.error?.erro ||
+          err?.error?.message ||
+          err?.error?.detail ||
+          (typeof err?.error === 'string' ? err.error : '') ||
+          'Não foi possível cancelar a aula.';
         void this.toastService.mostrar(msg, 'erro');
       }
     });
